@@ -7,6 +7,9 @@ import { NotificationProcessor } from 'src/modules/notifications/processors/noti
       name: 'notifications',
     }),
   ],
-  providers: [NotificationProcessor],
+  providers: [
+    NotificationProcessor,
+  
+  ],
 })
 export class NotificationsModule {}

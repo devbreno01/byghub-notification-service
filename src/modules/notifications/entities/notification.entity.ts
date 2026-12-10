@@ -7,8 +7,8 @@ import {
     Index
 } from 'typeorm';
 
-import { NotificationStatus  } from 'src/modules/notifications/enums/notification-status.enum';
-import { NotificationChannel } from 'src/modules/notifications/enums/notification-channel.enum';
+import { NotificationStatus } from '../enums/notification-status.enum';
+import { NotificationChannel } from '../enums/notification-channel.enum';
 
 @Entity({
     name: 'notifications',
@@ -23,7 +23,7 @@ export class Notification {
         name:'agency_id',
         type: 'bigint'
     })
-    agencyid!: number
+    agencyId!: number
 
     @Column({
         name:'client_id',
