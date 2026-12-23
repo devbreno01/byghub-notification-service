@@ -20,7 +20,7 @@ export class NotificationService {
     ){}
 
     // async register (data: PostCreatedEvent){
-    //    return  this.repository.create({
+    //    return this.repository.create({
     //         postId
     //    });
     // }
