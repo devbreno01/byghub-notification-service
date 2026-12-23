@@ -1,97 +1,49 @@
 import {
-    Entity,
-    Column, 
-    PrimaryGeneratedColumn,
-    CreateDateColumn, 
-    UpdateDateColumn,
-    Index
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  OneToMany,
+  CreateDateColumn,
+  UpdateDateColumn,
+  type Relation,
 } from 'typeorm';
+import { NotificationDelivery } from './notification-delivery.entity';
 
-import { NotificationStatus } from '../enums/notification-status.enum';
-import { NotificationChannel } from '../enums/notification-channel.enum';
-
-@Entity({
-    name: 'notifications',
-    schema: 'notifications'
-})
-@Index('idx_notifications_agency_created', ['agencyId', 'createdAt'])
+@Entity('notifications')
 export class Notification {
-    @PrimaryGeneratedColumn('increment')
-    id!: number
+  @PrimaryGeneratedColumn()
+  id!: number;
 
-    @Column({
-        name:'agency_id',
-        type: 'bigint'
-    })
-    agencyId!: number
+  @Column({ type: 'int', nullable: true })
+  agency_id!: number;
 
-    @Column({
-        name:'client_id',
-        type: 'bigint',
-        nullable: true
-    })
-    clientId!: number
+  @Column({ type: 'int', nullable: true })
+  user_id!: number | null;
 
-    @Column({
-        name:'user_id',
-        type: 'bigint',
-        nullable: true
-    })
-    userId!: number
+  @Column({ type: 'int', nullable: true })
+  client_id!: number | null;
 
-    @Column({
-        name: 'event_id',
-        type: 'uuid',
-    })
-    eventId!: string;
+  @Column()
+  title!: string;
 
-    @Column({
-        name: 'event_type',
-        type: 'varchar',
-        length: 100,
-    })
-    eventType!: string;
+  @Column('text')
+  message!: string;
 
-    @Column({
-        type: 'varchar',
-        length: 30,
-    })
-    channel!: NotificationChannel;
+  @Column()
+  event_type!: string;
 
-    /**
-     * para quem a notificação foi enviada, numero de wpp de destino ou email de destino
-     * muito útil para ter maior contexto nos logs
-     */
-    @Column({
-        type: 'varchar',
-        length: 255,
-        nullable: true,
-    })
-    recipient!: string | null;
+  @Column({ type: 'jsonb', nullable: true })
+  payload!: Record<string, unknown> | null;
 
-    @Column({
-        type: 'varchar',
-        length: 30, 
-        default: NotificationStatus.PENDING 
-    })
-    status!: string
+  @OneToMany(
+    () => NotificationDelivery,
+    (delivery) => delivery.notification,
+  )
+  deliveries!: Relation<NotificationDelivery[]>;
 
-    @Column({
-        name: 'send_at',
-        type: 'timestamptz',
-        nullable: true
-    })
-    sendAt!: Date | null 
+  @CreateDateColumn()
+  created_at!: Date;
 
-    @CreateDateColumn({
-         name: 'created_at',
-        type: 'timestamptz',
-    })
-    createdAt!: Date;
-
-    @UpdateDateColumn({
-        name: 'updated_at',
-        type: 'timestamptz',
-    })
-    updatedAt!: Date;
+  @UpdateDateColumn()
+  updated_at!: Date;
 }
