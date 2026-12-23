@@ -19,10 +19,17 @@ export class NotificationService {
         private readonly repository: NotificationRepository,
     ){}
 
-    // async register (data: PostCreatedEvent){
-    //    return this.repository.create({
-    //         postId
-    //    });
-    // }
+    async register (data: PostCreatedEvent){
+       return this.repository.create({
+            title: data.title,
+            event_type: data.format,
+            payload: {
+                scheduledDate: data.scheduledDate,
+                url: data.url,
+                eventId: data.eventId
+            }, 
+            
+       });
+    }
     
 }
