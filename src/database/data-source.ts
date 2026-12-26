@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import 'reflect-metadata';
+import { DeliveryAttempt } from '@/modules/notifications/entities/delivery-attempt.entity';
+import { Notification } from '@/modules/notifications/entities/notification.entity';
+import { NotificationDelivery } from '@/modules/notifications/entities/notification-delivery.entity';
 import { DataSource } from 'typeorm';
 
 export default new DataSource({
@@ -16,7 +19,9 @@ export default new DataSource({
   synchronize: false,
 
   entities: [
-    __dirname + '/../**/*.entity{.ts,.js}',
+      Notification,
+      NotificationDelivery,
+      DeliveryAttempt
   ],
 
   migrations: [
