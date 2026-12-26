@@ -1,3 +1,4 @@
+import { NotificationChannel } from "@/modules/notifications/enums/notification-channel.enum";
 import { Processor, WorkerHost } from "@nestjs/bullmq"; 
 import { Job } from "bullmq";
 import { NotificationService } from "src/modules/notifications/notifications.service";
@@ -9,10 +10,13 @@ export class NotificationProcessor extends WorkerHost{
     }
 
     async process(job: Job): Promise<void>{
-        console.log('WORKER IS RUNNING')
-        console.log('Job ID:', job.id);
-        console.log('Job name:', job.name);
-        console.log('Job data:', job.data);
-        // this.service.a
+        const notitifcation = await this.service.registerNotification(job.data);
+        //whats 
+        const notificationDelivery = await this.service.registerNotificationDelivery(notitifcation.id, job.data.userId, NotificationChannel.WHATSAPP);
+        //code 
+        //update 
+
+        
+
     }
 }
