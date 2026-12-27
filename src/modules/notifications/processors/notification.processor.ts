@@ -1,22 +1,26 @@
-import { NotificationChannel } from "@/modules/notifications/enums/notification-channel.enum";
-import { Processor, WorkerHost } from "@nestjs/bullmq"; 
-import { Job } from "bullmq";
-import { NotificationService } from "src/modules/notifications/notifications.service";
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Job, UnrecoverableError } from 'bullmq';
+import {
+  NotificationService,
+  type PostCreated,
+} from '../notifications.service';
 
 @Processor('notifications')
-export class NotificationProcessor extends WorkerHost{
-    constructor(private readonly service: NotificationService){
-        super();
+export class NotificationProcessor extends WorkerHost {
+  constructor(private readonly service: NotificationService) {
+    super();
+  }
+
+  async process(job: Job<PostCreated>): Promise<void> {
+    console.log('job entrou no worker'); 
+    console.log('job.name:', job.name);
+    console.log('job.data:', job.data);
+    if (job.name !== 'post.created' || !job.data.eventId || !job.data.userId) {
+      throw new UnrecoverableError('Evento inválido ou sem destinatário');
     }
-
-    async process(job: Job): Promise<void>{
-        const notitifcation = await this.service.registerNotification(job.data);
-        //whats 
-        const notificationDelivery = await this.service.registerNotificationDelivery(notitifcation.id, job.data.userId, NotificationChannel.WHATSAPP);
-        //code 
-        //update 
-
-        
-
-    }
+    await this.service.sendWhatsApp(
+      job.data,
+      job.attemptsMade + 1 >= (job.opts.attempts ?? 1),
+    );
+  }
 }

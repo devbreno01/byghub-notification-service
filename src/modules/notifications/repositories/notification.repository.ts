@@ -1,53 +1,85 @@
-import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
-import { DeepPartial, Repository, UpdateResult } from "typeorm";
-import { Notification } from "src/modules/notifications/entities/notification.entity";
-import { NotificationDelivery } from "@/modules/notifications/entities/notification-delivery.entity";
-import { DeliveryAttempt } from "@/modules/notifications/entities/delivery-attempt.entity";
+import { Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { Notification } from '../entities/notification.entity';
+import { NotificationDelivery } from '../entities/notification-delivery.entity';
+import { DeliveryAttempt } from '../entities/delivery-attempt.entity';
+import { DeliveryStatus } from '../enums/delivery-status.enum';
+import { NotificationChannel } from '../enums/notification-channel.enum';
+import type { PostCreated } from '../notifications.service';
 
 @Injectable()
 export class NotificationRepository {
-    constructor(
-        @InjectRepository(Notification)
-        private readonly notificationRepository: Repository<Notification>,
+  constructor(private readonly db: DataSource) {}
 
-        @InjectRepository(NotificationDelivery)
-        private readonly deliveryRepository: Repository<NotificationDelivery>,
+  prepare(data: PostCreated, message: string) {
+    return this.db.transaction(async (tx) => {
+      const { eventId, postId, scheduledDate, format, url } = data;
+      await tx
+        .createQueryBuilder()
+        .insert()
+        .into(Notification)
+        .values({
+          event_id: eventId,
+          agency_id: data.agencyId,
+          client_id: data.clientId,
+          user_id: data.userId,
+          title: data.title,
+          message,
+          event_type: 'post.created',
+          payload: { eventId, postId, scheduledDate, format, url },
+        })
+        .orIgnore()
+        .execute();
+      const notification = await tx.findOneByOrFail(Notification, {
+        event_id: eventId,
+      });
+      const where = {
+        notification_id: notification.id,
+        channel: NotificationChannel.WHATSAPP,
+      };
+      await tx
+        .createQueryBuilder()
+        .insert()
+        .into(NotificationDelivery)
+        .values(where)
+        .orIgnore()
+        .execute();
+      const delivery = await tx.findOneByOrFail(NotificationDelivery, where);
+      if (delivery.status !== DeliveryStatus.SENT) {
+        delivery.status = DeliveryStatus.PROCESSING;
+        await tx.save(delivery);
+      }
+      return delivery;
+    });
+  }
 
-        @InjectRepository(DeliveryAttempt)
-        private readonly attemptRepository: Repository<DeliveryAttempt>,
-    ) {}
-
-    async create(
-        data: DeepPartial<Notification>,
-    ): Promise<Notification> {
-        const notification = this.notificationRepository.create(data);
-
-        return await this.notificationRepository.save(notification);
-    }
-
-    async createNotificationDelivery(
-        data: DeepPartial<NotificationDelivery>,
-    ): Promise<NotificationDelivery> {
-        const notificationDelivery = this.deliveryRepository.create(data);
-
-        return await this.deliveryRepository.save(notificationDelivery);
-    }
-
-    async updateNotificationDelivery(
-        deliveryId: number,
-        data: Partial<Pick<NotificationDelivery, "status" | "sent_at">>,
-    ): Promise<UpdateResult> {
-        return this.deliveryRepository.update(deliveryId, data);
-    }
-
-    async createAttempt(
-        data: DeepPartial<DeliveryAttempt>,
-    ): Promise<DeliveryAttempt> {
-        const deliveryAttempt = this.attemptRepository.create(data);
-
-        return await this.attemptRepository.save(deliveryAttempt);
-    }
-
-    
+  async finish(
+    id: number,
+    attempt: Pick<
+      DeliveryAttempt,
+      'status' | 'error_message' | 'provider_message_id'
+    >,
+    status: DeliveryStatus,
+  ) {
+    await this.db.transaction(async (tx) => {
+      const delivery = await tx.findOneOrFail(NotificationDelivery, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const last = await tx.maximum(DeliveryAttempt, 'attempt_number', {
+        delivery_id: id,
+      });
+      await tx.insert(DeliveryAttempt, {
+        ...attempt,
+        delivery_id: id,
+        attempt_number: (last ?? 0) + 1,
+      });
+      if (delivery.status !== DeliveryStatus.SENT) {
+        await tx.update(NotificationDelivery, id, {
+          status,
+          sent_at: status === DeliveryStatus.SENT ? new Date() : null,
+        });
+      }
+    });
+  }
 }

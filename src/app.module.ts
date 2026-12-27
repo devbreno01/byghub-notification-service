@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { NotificationsModule } from 'src/modules/notifications/notifications.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 @Module({
   imports: [

@@ -1,61 +1,59 @@
-import { Injectable } from "@nestjs/common";
-import { NotificationRepository } from "src/modules/notifications/repositories/notification.repository";
-import { DeepPartial } from "typeorm";
-import { Notification } from "src/modules/notifications/entities/notification.entity";
-import { DeliveryStatus } from "@/modules/notifications/enums/delivery-status.enum";
-import { NotificationChannel } from "@/modules/notifications/enums/notification-channel.enum";
-import { AttemptStatus } from "@/modules/notifications/entities/delivery-attempt.entity";
+import { Injectable } from '@nestjs/common';
+import { NotificationRepository } from './repositories/notification.repository';
+import { WhatsAppService } from './whatsapp/whatsapp.service';
+import { DeliveryStatus } from './enums/delivery-status.enum';
+import { AttemptStatus } from './entities/delivery-attempt.entity';
 
-
-type PostCreatedEvent = {
-    postId: number, 
-    title: string, 
-    format: string, 
-    scheduledDate: Date,
-    url?: string, 
-    eventId: string
-    
+export interface PostCreated {
+  postId: string;
+  agencyId: number;
+  clientId: number;
+  userId: number;
+  email: string;
+  number: string;
+  title: string;
+  format: string;
+  scheduledDate: string;
+  eventId: string;
+  url?: string;
 }
 
 @Injectable()
 export class NotificationService {
-    constructor(
-        private readonly repository: NotificationRepository,
-    ){}
+  constructor(
+    private readonly repository: NotificationRepository,
+    private readonly whatsapp: WhatsAppService,
+  ) {}
 
-    async registerNotification (data: PostCreatedEvent){
-       return await this.repository.create({
-            title: data.title,
-            event_type: data.format,
-            payload: {
-                scheduledDate: data.scheduledDate,
-                url: data.url,
-                eventId: data.eventId
-            }, 
-            
-       });
-    }
+  async sendWhatsApp(data: PostCreated, lastAttempt: boolean) {
+    const message = `O post “${data.title}” aguarda sua aprovação no BygHub.`;
+    const delivery = await this.repository.prepare(data, message);
+    if (delivery.status === DeliveryStatus.SENT) return;
 
-    async registerNotificationDelivery(notificationId: number, userId: number, channel: NotificationChannel = NotificationChannel.WHATSAPP){
-        return await this.repository.createNotificationDelivery({
-            notification_id: notificationId,
-            channel: channel,
-            status:  DeliveryStatus.PENDING
-        });
+    let providerId: string;
+    try {
+      providerId = await this.whatsapp.sendMessage(data.number, message);
+    } catch (error) {
+      await this.repository.finish(
+        delivery.id,
+        {
+          status: AttemptStatus.FAILED,
+          error_message:
+            error instanceof Error ? error.message : 'Erro no envio',
+          provider_message_id: null,
+        },
+        lastAttempt ? DeliveryStatus.FAILED : DeliveryStatus.PENDING,
+      );
+      throw error;
     }
-    
-    async updateNotificationDelivery(deliveryId: number, status: DeliveryStatus, sentAt?: Date){
-        return await this.repository.updateNotificationDelivery(deliveryId, {
-            status: status,
-            sent_at: sentAt || null
-        });
-    }
-
-    async registerDeliveryAttempt(deliveryId: number, status: AttemptStatus, errorMessage?: string){      
-        return await this.repository.createAttempt({
-            delivery_id: deliveryId,
-            status: status,
-            error_message: errorMessage || null
-        });
-    }
+    await this.repository.finish(
+      delivery.id,
+      {
+        status: AttemptStatus.SUCCESS,
+        provider_message_id: providerId,
+        error_message: null,
+      },
+      DeliveryStatus.SENT,
+    );
+  }
 }
