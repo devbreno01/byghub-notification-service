@@ -14,6 +14,7 @@ export class NotificationRepository {
   prepare(data: PostCreated, message: string) {
     return this.db.transaction(async (tx) => {
       const { eventId, postId, scheduledDate, format, url } = data;
+
       await tx
         .createQueryBuilder()
         .insert()
@@ -30,21 +31,26 @@ export class NotificationRepository {
         })
         .orIgnore()
         .execute();
+
       const notification = await tx.findOneByOrFail(Notification, {
         event_id: eventId,
       });
+
       const where = {
         notification_id: notification.id,
         channel: NotificationChannel.WHATSAPP,
       };
+
       await tx
         .createQueryBuilder()
         .insert()
         .into(NotificationDelivery)
-        .values(where)
+        .values({ ...where })
         .orIgnore()
         .execute();
+
       const delivery = await tx.findOneByOrFail(NotificationDelivery, where);
+      
       if (delivery.status !== DeliveryStatus.SENT) {
         delivery.status = DeliveryStatus.PROCESSING;
         await tx.save(delivery);

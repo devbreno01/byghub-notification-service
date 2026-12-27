@@ -6,15 +6,15 @@ export class WhatsAppService {
   constructor(private readonly config: ConfigService) {}
 
   async sendMessage(to: string, text: string): Promise<string> {
+  
     const digits = to?.replace(/[ ()+-]/g, '') ?? '';
-    // const number =
-    //   !to?.trim().startsWith('+') && /^\d{10,11}$/.test(digits)
-    //     ? '55' + digits
-    //     : digits;
-    // if (!/^[1-9]\d{9,14}$/.test(number))
-    //   throw new Error('Número de WhatsApp inválido');
-
-    const number = to; 
+    const number =
+      !to?.trim().startsWith('+') && /^\d{10,11}$/.test(digits)
+        ? '55' + digits
+        : digits;
+    if (!/^[1-9]\d{9,14}$/.test(number)) {
+      throw new Error('Número de WhatsApp inválido');
+    }
 
     const key = this.config.getOrThrow<string>('EVOLUTION_API_KEY');
     const apiUrl = this.config.get<string>(

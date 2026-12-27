@@ -26,8 +26,10 @@ export class NotificationService {
   ) {}
 
   async sendWhatsApp(data: PostCreated, lastAttempt: boolean) {
+
     const message = `O post “${data.title}” aguarda sua aprovação no BygHub.`;
     const delivery = await this.repository.prepare(data, message);
+  
     if (delivery.status === DeliveryStatus.SENT) return;
 
     let providerId: string;
